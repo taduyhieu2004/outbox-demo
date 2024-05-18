@@ -24,7 +24,7 @@ public class UserServiceImpl implements UserService {
   public UserResponse create(UserRequest request) {
     log.info("create");
     User user = toEntity(request);
-    user = userRepository.save(user);
+//    user = userRepository.save(user);
 
     try {
       UserOutbox userOutbox = toOutbox(request, user.getId(), "save");

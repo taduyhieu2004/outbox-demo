@@ -2,7 +2,7 @@ spring:
   application:
     name: outbox-pattern
   datasource:
-    url: ${DATASOURCE_URL:jdbc:postgresql://localhost:5432/test}
+    url: ${DATASOURCE_URL:jdbc:postgresql://localhost:5432/test1}
     username: ${DATABASE_USERNAME:postgres}
     password: ${DATABASE_PASSWORD:hieu112004}
     hikari:

@@ -28,6 +28,7 @@ public class UserOutbox {
   private String messagePayload;
   @JsonProperty("creation_date")
   private String creationDate;
+  @JsonProperty("status")
   private int status;
 
   public UserOutbox(String aggregateId, String aggregateType, String messagePayload) {

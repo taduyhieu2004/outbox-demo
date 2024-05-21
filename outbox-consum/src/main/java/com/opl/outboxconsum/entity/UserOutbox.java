@@ -1,5 +1,6 @@
 package com.opl.outboxconsum.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import lombok.AllArgsConstructor;
@@ -14,13 +15,20 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UserOutbox {
+
   private String id;
+  @JsonProperty("aggregate_id")
   private String aggregateId;
+  @JsonProperty("aggregate_type")
   private String aggregateType;
+  @JsonProperty("message_type")
   private String messageType;
+  @JsonProperty("message_payload")
   private String messagePayload;
+  @JsonProperty("creation_date")
   private String creationDate;
   private int status;
+
 
   public UserOutbox(String aggregateId, String aggregateType, String messagePayload) {
     this.aggregateId = aggregateId;

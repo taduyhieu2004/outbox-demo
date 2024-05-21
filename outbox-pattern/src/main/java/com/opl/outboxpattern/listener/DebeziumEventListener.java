@@ -2,7 +2,7 @@ package com.opl.outboxpattern.listener;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
+import com.opl.outboxpattern.entity.UserOutbox;
 import com.opl.outboxpattern.entity.UserOutboxLog;
 import io.debezium.config.Configuration;
 import io.debezium.embedded.Connect;
@@ -15,14 +15,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.connect.data.Struct;
 import org.apache.kafka.connect.source.SourceRecord;
 import org.json.JSONObject;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Slf4j
 @Component
@@ -30,9 +30,11 @@ public class DebeziumEventListener {
   private final Executor executor;
   private final DebeziumEngine<RecordChangeEvent<SourceRecord>> debeziumEngine;
   private final ObjectMapper objectMapper;
+  private final KafkaTemplate <String, String> kafkaTemplate;
 
-  public DebeziumEventListener(Configuration postgresConnector, ObjectMapper objectMapper) {
+  public DebeziumEventListener(Configuration postgresConnector, ObjectMapper objectMapper, KafkaTemplate<String, String> kafkaTemplate) {
     this.objectMapper = objectMapper;
+    this.kafkaTemplate = kafkaTemplate;
     this.executor = Executors.newSingleThreadExecutor();
     ;
     this.debeziumEngine =
@@ -56,58 +58,63 @@ public class DebeziumEventListener {
 
     source = source.replaceFirst("^Struct", "");
     source = source.replaceFirst("\\{", "");
-    source = source.substring(0, source.length() -1);
+    source = source.substring(0, source.length() - 1);
     log.info("Source: " + source);
 
-    source = convertToJSONFormat( source);
-    log.info("Source: " + source);
+    source = handle(splitString(source));
 
+
+    UserOutbox userOutbox = null;
     try {
-      UserOutboxLog userOutboxLog = objectMapper.readValue(source, UserOutboxLog.class);
-      log.info("UserOutboxLog: " + userOutboxLog);
+      userOutbox = objectMapper.readValue(source, UserOutbox.class);
+      kafkaTemplate.send("duyhieu", objectMapper.writeValueAsString(userOutbox));
     } catch (JsonProcessingException e) {
       throw new RuntimeException(e);
     }
+    log.info("User Outbox Log: " + userOutbox);
+
+
 
   }
 
-  public static String convertToJSONFormat(String input) {
-    // Bước 1: Thay thế dấu = bằng dấu :
-    input = input.replace('=', ':');
+  public static String handle(List<String> components) {
+    JSONObject jsonObject = new JSONObject();
+    for (String component : components) {
+      String[] keyValue = component.split("=");
+      jsonObject.put(keyValue[0], keyValue[1]);
+    }
 
-    // Bước 2: Thêm dấu nháy kép cho các khóa và giá trị chuỗi
-    Pattern pattern = Pattern.compile("(\\w+):([^,{}]+)");
-    Matcher matcher = pattern.matcher(input);
-    StringBuffer sb = new StringBuffer();
+    return jsonObject.toString();
+  }
 
-    while (matcher.find()) {
-      String key = matcher.group(1);
-      String value = matcher.group(2).trim();
+  public static List<String> splitString(String input) {
+    List<String> components = new ArrayList<>();
 
-      if (value.matches("\\d+")) {
-        // Nếu giá trị là số
-        matcher.appendReplacement(sb, "\"" + key + "\":" + value);
-      } else if (value.startsWith("{") && value.endsWith("}")) {
-        // Nếu giá trị là một object JSON
-        matcher.appendReplacement(sb, "\"" + key + "\": \"" + value + "\"");
+    StringBuilder builder = new StringBuilder();
+    int curlyBraceCount = 0;
+
+    for (int i = 0; i < input.length(); i++) {
+      char c = input.charAt(i);
+
+      if (c == '{') {
+        curlyBraceCount++;
+      } else if (c == '}') {
+        curlyBraceCount--;
+      }
+
+      if (c == ',' && curlyBraceCount == 0) {
+        components.add(builder.toString().trim());
+        builder.setLength(0);
       } else {
-        // Các trường hợp còn lại
-        matcher.appendReplacement(sb, "\"" + key + "\":\"" + value + "\"");
+        builder.append(c);
       }
     }
-    matcher.appendTail(sb);
 
-    // Bước 3: Thêm dấu ngoặc nhọn ở đầu và cuối
-    String jsonString = "{" + sb.toString() + "}";
+    components.add(builder.toString().trim());
 
-    // Bước 4: Kiểm tra và trả về chuỗi JSON hợp lệ
-    try {
-      JSONObject jsonObject = new JSONObject(jsonString);
-      return jsonObject.toString(4); // Trả về chuỗi JSON đẹp
-    } catch (Exception e) {
-      return "Invalid JSON: " + e.getMessage();
-    }
+    return components;
   }
+
 
   @PostConstruct
   private void start() {

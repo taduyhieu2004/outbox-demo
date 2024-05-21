@@ -23,6 +23,7 @@ public class Consumer {
     log.info("Consume message: " + message);
 
     UserOutbox userOutbox = objectMapper.readValue(message, UserOutbox.class);
+    log.info("userOutbox: " + userOutbox);
     UserRequest request = objectMapper.readValue(userOutbox.getMessagePayload(), UserRequest.class);
 
     addressService.create(request.getAddress());
